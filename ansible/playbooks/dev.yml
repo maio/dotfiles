@@ -60,4 +60,6 @@
   with_items:
     - http-server
     - browser-sync
-  become: yes
+  # NodeSource's nodejs installs into /usr and needs root; Homebrew's npm
+  # must run as the user or it leaves root-owned files under /opt/homebrew
+  become: "{{ ansible_facts['system'] == 'Linux' }}"
