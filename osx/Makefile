@@ -7,6 +7,7 @@ install:
 	@defaults write com.apple.screencapture location ~/Desktop/Screenshots
 	@defaults write com.apple.dock expose-animation-duration -float 0
 	@defaults -currentHost write -globalDomain AppleFontSmoothing -int 0
+	$(MAKE) -C ../ansible install
 
 install-fonts:
 	@cp ../fonts/* /Library/Fonts/
