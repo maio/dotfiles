@@ -12,36 +12,12 @@
     state: present
   when: ansible_facts['os_family'] == 'Darwin'
 
-- name: Hook direnv into bash
-  ansible.builtin.lineinfile:
-    dest: ~/.bashrc
-    create: true
-    mode: '0644'
-    regexp: direnv hook
-    line: eval "$(direnv hook bash)"
-
 - name: Check out Doom Emacs
   ansible.builtin.git:
     repo: https://github.com/doomemacs/doomemacs
     dest: ~/.emacs.d
     version: "{{ doom_version }}"
   register: doom_checkout
-
-- name: Put doom on PATH
-  ansible.builtin.lineinfile:
-    dest: ~/.bashrc
-    create: true
-    mode: '0644'
-    regexp: \.emacs\.d/bin
-    line: export PATH="$HOME/.emacs.d/bin:$PATH"
-
-- name: Add the e alias
-  ansible.builtin.lineinfile:
-    dest: ~/.bashrc
-    create: true
-    mode: '0644'
-    regexp: alias e=
-    line: alias e='doom emacs -nw'
 
 - name: Link the Doom config
   ansible.builtin.file:

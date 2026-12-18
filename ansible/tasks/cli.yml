@@ -11,12 +11,3 @@
     name: "{{ cli_packages }}"
     state: present
   when: ansible_facts['os_family'] == 'Darwin'
-
-# Nothing needs brew's OpenSSL first on PATH; remove the old Intel-only
-# openssl@1.1 block from existing ~/.bashrc files
-- name: Remove the old OpenSSL PATH block
-  ansible.builtin.blockinfile:
-    path: ~/.bashrc
-    marker: "# {mark} Use OpenSSL from brew by default"
-    state: absent
-  when: ansible_facts['os_family'] == 'Darwin'

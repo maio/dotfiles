@@ -9,8 +9,10 @@
   vars:
     # Docker sandbox (sbx) sets SANDBOX_ID
     in_sandbox: "{{ 'SANDBOX_ID' in ansible_facts['env'] }}"
-    # Shown after the hostname in the prompt
+    # Shown after the hostname in root's prompt
     host_suffix: "{{ '.sbx' if in_sandbox else '' }}"
+    # This repository; ~/.bashrc sources shell/bash/ from here
+    dotfiles_dir: "{{ playbook_dir | dirname }}"
     # Doom Emacs commit to check out; bump it to upgrade doom (doom's own
     # `doom upgrade` is undone by the next run)
     doom_version: 49213b43777c7bda1f59741aed40e55a6484d2c7
@@ -31,17 +33,11 @@
     - name: Shell
       ansible.builtin.import_tasks: tasks/shell.yml
       tags: [shell]
-    - name: Bash completion
-      ansible.builtin.import_tasks: tasks/bash-completion.yml
-      tags: [shell]
     - name: SSH
       ansible.builtin.import_tasks: tasks/ssh.yml
       tags: [ssh]
     - name: CLI tools
       ansible.builtin.import_tasks: tasks/cli.yml
-      tags: [cli]
-    - name: GNU make
-      ansible.builtin.import_tasks: tasks/make.yml
       tags: [cli]
     - name: Doom Emacs
       ansible.builtin.import_tasks: tasks/doom-emacs.yml

@@ -12,44 +12,84 @@
     state: present
   when: ansible_facts['os_family'] == 'Darwin'
 
-- name: Put bin dirs first on PATH (~/bin ~/.local/bin /usr/local/bin)
+# Lines that earlier versions of this playbook added one by one; they now
+# live in shell/bash/. These cleanup tasks can go once every machine has run
+# them.
+- name: Remove the old per-line settings from ~/.bashrc
   ansible.builtin.lineinfile:
-    dest: ~/.bashrc
-    create: true
-    mode: '0644'
-    regexp: "PATH.+{{ ansible_facts['env']['HOME'] }}/bin"
-    line: >-
-      export PATH="{{ ansible_facts['env']['HOME'] }}/bin:{{ ansible_facts['env']['HOME'] }}/.local/bin:{{
-      ansible_facts['env']['HOME'] }}/Projects/maiorepo/bin:/usr/local/bin:$PATH"
-    insertbefore: BOF
+    path: ~/.bashrc
+    regexp: "{{ item }}"
+    state: absent
+  loop:
+    - ^export PATH=.*{{ ansible_facts['env']['HOME'] | regex_escape }}/bin
+    - ^export CDPATH=
+    - ^export PATH="/Applications/Emacs\.app/Contents/MacOS/:\$PATH"$
+    - ^export PS1=
+    - ^alias tar='COPYFILE_DISABLE=1 tar'$
+    - ^if \[ -z "\$BASH_COMPLETION_VERSINFO" \] && \[ -f /usr/share/bash-completion/bash_completion \]
+    - ^eval \$\(keychain --eval\)$
+    - ^export PATH="/(usr/local|opt/homebrew)/opt/make/libexec/gnubin:\$PATH"$
+    - ^eval "\$\(direnv hook bash\)"$
+    - ^export PATH="\$HOME/\.emacs\.d/bin:\$PATH"$
+    - ^alias e='doom emacs -nw'$
 
-- name: Set CDPATH
-  ansible.builtin.lineinfile:
-    dest: ~/.bashrc
-    create: true
-    mode: '0644'
-    regexp: export CDPATH
-    line: export CDPATH=".:{{ ansible_facts['env']['HOME'] }}:{{ ansible_facts['env']['HOME'] }}/Projects"
+- name: Remove the old OpenSSL PATH block from ~/.bashrc
+  ansible.builtin.blockinfile:
+    path: ~/.bashrc
+    marker: "# {mark} Use OpenSSL from brew by default"
+    state: absent
 
-- name: Put Emacs.app on PATH
+- name: Remove the old bash-completion line from ~/.bash_profile
   ansible.builtin.lineinfile:
-    dest: ~/.bashrc
-    create: true
-    mode: '0644'
-    regexp: /Applications/Emacs.app/Contents/MacOS/
-    line: export PATH="/Applications/Emacs.app/Contents/MacOS/:$PATH"
+    path: ~/.bash_profile
+    regexp: ^\. ~/\.bash_profile\.completion$
+    state: absent
   when: ansible_facts['os_family'] == 'Darwin'
 
-- name: Set the user's prompt
+- name: Remove ~/.bash_profile.completion
+  ansible.builtin.file:
+    path: ~/.bash_profile.completion
+    state: absent
+
+- name: Source shell/bash/path.bash at the top of ~/.bashrc
   ansible.builtin.lineinfile:
-    dest: ~/.bashrc
+    path: ~/.bashrc
     create: true
     mode: '0644'
-    regexp: export PS1
-    line: >-
-      export PS1='\n\t \[\033[01;32m\]\u@\h{{ host_suffix }}:\[\033[01;34m\]\w\[\033[31m\]\[\e[91m\]$(GIT_PS1_SHOWDIRTYSTATE=1
-      __git_ps1)\[\e[00m\] \[\033[01;34m\]$\[\033[00m\] '
+    regexp: '# dotfiles: path$'
+    line: '[ -f "{{ dotfiles_dir }}/shell/bash/path.bash" ] && . "{{ dotfiles_dir }}/shell/bash/path.bash"  # dotfiles: path'
+    insertbefore: BOF
 
+- name: Source shell/bash/interactive.bash at the end of ~/.bashrc
+  ansible.builtin.lineinfile:
+    path: ~/.bashrc
+    create: true
+    mode: '0644'
+    regexp: '# dotfiles: interactive$'
+    line: >-
+      [ -f "{{ dotfiles_dir }}/shell/bash/interactive.bash" ] && . "{{ dotfiles_dir }}/shell/bash/interactive.bash"  # dotfiles:
+      interactive
+
+# macOS terminals start login shells, which read ~/.bash_profile but not
+# ~/.bashrc; leave an existing ~/.bash_profile alone if it already mentions it
+- name: Read ~/.bash_profile
+  ansible.builtin.slurp:
+    src: ~/.bash_profile
+  register: bash_profile
+  failed_when: false
+  when: ansible_facts['os_family'] == 'Darwin'
+
+- name: Source ~/.bashrc from ~/.bash_profile
+  ansible.builtin.lineinfile:
+    path: ~/.bash_profile
+    create: true
+    mode: '0644'
+    line: '[ -f ~/.bashrc ] && . ~/.bashrc'
+  when:
+    - ansible_facts['os_family'] == 'Darwin'
+    - "'.bashrc' not in (bash_profile.content | default('') | b64decode)"
+
+# root's ~/.bashrc is not repo-managed; only its prompt is set
 - name: Set root's prompt
   ansible.builtin.lineinfile:
     dest: ~/.bashrc
@@ -60,13 +100,3 @@
       export PS1="\[\033[38;5;9m\]\u\[\033[01;32m\]@\h{{ host_suffix }}:\[\033[01;34m\]\w\[\033[31m\]
       \[\033[01;34m\]#\[\033[00m\] "
   become: true
-
-# http://superuser.com/questions/61185/why-do-i-get-files-like-foo-in-my-tarball-on-os-x
-- name: Keep macOS metadata out of tarballs
-  ansible.builtin.lineinfile:
-    dest: ~/.bashrc
-    create: true
-    mode: '0644'
-    regexp: alias tar
-    line: alias tar='COPYFILE_DISABLE=1 tar'
-  when: ansible_facts['os_family'] == 'Darwin'

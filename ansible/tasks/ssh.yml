@@ -13,20 +13,10 @@
   when: ansible_facts['os_family'] == 'Darwin'
 
 # Not in sandboxes: they forward the host's ssh agent and keychain would
-# replace it with an empty one
+# replace it with an empty one (shell/bash/interactive.bash starts it)
 - name: Install keychain
   ansible.builtin.apt:
     name: keychain
     state: present
   become: true
   when: ansible_facts['os_family'] == 'Debian' and not in_sandbox
-
-- name: Start keychain from ~/.bashrc
-  ansible.builtin.lineinfile:
-    dest: ~/.bashrc
-    create: true
-    mode: '0644'
-    regexp: keychain
-    line: eval $(keychain --eval)
-    state: "{{ 'absent' if in_sandbox else 'present' }}"
-  when: ansible_facts['os_family'] == 'Debian'
