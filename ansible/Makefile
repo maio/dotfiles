@@ -2,6 +2,9 @@ OS := $(shell uname)
 
 ifeq ($(OS),Darwin)
 	ANSIBLE_BIN := /opt/homebrew/bin/ansible-playbook
+	# The Homebrew installer can't change the calling shell's PATH; on a fresh
+	# Mac make and ansible (brew, npm) must still find Homebrew's tools
+	export PATH := /opt/homebrew/bin:/opt/homebrew/sbin:$(PATH)
 else
 	# Linux
 	ANSIBLE_BIN := /usr/bin/ansible-playbook
@@ -41,9 +44,11 @@ lint: $(ANSIBLE_BIN)
 	sudo apt-get update
 	sudo apt-get install -y ansible
 
-/opt/homebrew/bin/ansible-playbook: /opt/homebrew/bin/brew
-	@brew install ansible
+# Order-only: brew updating itself must not reinstall ansible
+/opt/homebrew/bin/ansible-playbook: | /opt/homebrew/bin/brew
+	/opt/homebrew/bin/brew install ansible
 
+# Stop if the download fails instead of running an empty script
 /opt/homebrew/bin/brew:
-	/bin/bash -c "$$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+	script="$$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" && /bin/bash -c "$$script"
 
