@@ -13,21 +13,29 @@ ifneq ($(wildcard /usr/bin/sudo.ws),)
 	BECOME_EXE := -e ansible_become_exe=sudo.ws
 endif
 
-# Ask for the sudo password unless sudo works without one (e.g. in sandboxes)
-ifneq ($(shell sudo -k -n true 2>/dev/null && echo yes),yes)
-	ASK_BECOME_PASS := --ask-become-pass
-endif
+# Ask for the sudo password unless sudo works without one (e.g. in sandboxes).
+# Deferred (=) so only targets that run the playbook probe sudo.
+ASK_BECOME_PASS = $(if $(shell sudo -k -n true 2>/dev/null && echo yes),,--ask-become-pass)
 
-PLAYBOOK := $(ANSIBLE_BIN) $(ASK_BECOME_PASS) $(BECOME_EXE) playbook.yml
+PLAYBOOK = $(ANSIBLE_BIN) $(ASK_BECOME_PASS) $(BECOME_EXE) playbook.yml
+
+ANSIBLE_LINT ?= ansible-lint
+SHELLCHECK ?= shellcheck
 
 # Groups are tags in playbook.yml
-.PHONY: install install-dev
+.PHONY: install install-dev lint
 
 install: $(ANSIBLE_BIN)
 	@$(PLAYBOOK) --tags=shell,ssh,cli,emacs
 
 install-dev: $(ANSIBLE_BIN)
 	@$(PLAYBOOK) --tags=dev
+
+# ansible-lint: apt/brew install ansible-lint, or pipx install ansible-lint
+lint: $(ANSIBLE_BIN)
+	$(ANSIBLE_BIN) playbook.yml --syntax-check
+	$(ANSIBLE_LINT)
+	$(SHELLCHECK) ../shell/bash/*.bash
 
 /usr/bin/ansible-playbook:
 	sudo apt-get update
