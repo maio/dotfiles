@@ -1,9 +1,5 @@
 ---
-- name: Install GNU make
-  community.general.homebrew:
-    name: make
-    state: present
-  when: ansible_facts['system'] == 'Darwin'
+# GNU make itself is installed from cli_packages (vars/Darwin.yml)
 
 - name: Put GNU make first on PATH
   ansible.builtin.lineinfile:
@@ -12,4 +8,4 @@
     mode: '0644'
     regexp: export PATH.*gnubin
     line: export PATH="/opt/homebrew/opt/make/libexec/gnubin:$PATH"
-  when: ansible_facts['system'] == 'Darwin'
+  when: ansible_facts['os_family'] == 'Darwin'

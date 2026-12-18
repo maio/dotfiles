@@ -6,7 +6,7 @@
     mode: '0644'
   register: nodesource_key
   become: true
-  when: ansible_facts['system'] == 'Linux'
+  when: ansible_facts['os_family'] == 'Debian'
 
 - name: Add the NodeSource apt repo
   ansible.builtin.copy:
@@ -20,7 +20,7 @@
       Signed-By: /etc/apt/keyrings/nodesource.asc
   register: nodesource_repo
   become: true
-  when: ansible_facts['system'] == 'Linux'
+  when: ansible_facts['os_family'] == 'Debian'
 
 # Prefer NodeSource's nodejs over Ubuntu's
 - name: Pin nodejs to NodeSource
@@ -32,7 +32,7 @@
       Pin: origin deb.nodesource.com
       Pin-Priority: 600
   become: true
-  when: ansible_facts['system'] == 'Linux'
+  when: ansible_facts['os_family'] == 'Debian'
 
 # Also refresh when apt has no NodeSource lists yet, e.g. after an earlier
 # run wrote the repo file and then failed before apt-get update
@@ -41,7 +41,7 @@
     paths: /var/lib/apt/lists
     patterns: deb.nodesource.com_*_Packages*
   register: nodesource_lists
-  when: ansible_facts['system'] == 'Linux'
+  when: ansible_facts['os_family'] == 'Debian'
 
 - name: Install nodejs
   ansible.builtin.apt:
@@ -49,22 +49,20 @@
     state: present
     update_cache: "{{ nodesource_key is changed or nodesource_repo is changed or nodesource_lists.matched == 0 }}"
   become: true
-  when: ansible_facts['system'] == 'Linux'
+  when: ansible_facts['os_family'] == 'Debian'
 
-- name: Install imagemagick
-  ansible.builtin.package:
-    name: imagemagick
+- name: Install development packages (Debian)
+  ansible.builtin.apt:
+    name: "{{ dev_packages }}"
     state: present
   become: true
-  when: ansible_facts['system'] == 'Linux'
+  when: ansible_facts['os_family'] == 'Debian'
 
 - name: Install development packages (macOS)
   community.general.homebrew:
-    name:
-      - imagemagick
-      - npm
+    name: "{{ dev_packages }}"
     state: present
-  when: ansible_facts['system'] == 'Darwin'
+  when: ansible_facts['os_family'] == 'Darwin'
 
 - name: Install global node packages
   community.general.npm:
@@ -75,4 +73,4 @@
     - browser-sync
   # NodeSource's nodejs installs into /usr and needs root; Homebrew's npm
   # must run as the user or it leaves root-owned files under /opt/homebrew
-  become: "{{ ansible_facts['system'] == 'Linux' }}"
+  become: "{{ ansible_facts['os_family'] == 'Debian' }}"

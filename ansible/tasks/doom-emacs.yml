@@ -1,26 +1,16 @@
 ---
-- name: Install Emacs and tools (Linux)
-  ansible.builtin.package:
-    name:
-      - emacs-nox
-      - aspell
-      - aspell-en
-      - shellcheck
-      - direnv
-      - fd-find  # binary is fdfind, which doom looks for
+- name: Install Emacs packages (Debian)
+  ansible.builtin.apt:
+    name: "{{ emacs_packages }}"
     state: present
   become: true
-  when: ansible_facts['system'] == 'Linux'
+  when: ansible_facts['os_family'] == 'Debian'
 
-- name: Install Emacs tools (macOS)
+- name: Install Emacs packages (macOS)
   community.general.homebrew:
-    name:
-      - aspell
-      - shellcheck
-      - direnv
-      - fd
+    name: "{{ emacs_packages }}"
     state: present
-  when: ansible_facts['system'] == 'Darwin'
+  when: ansible_facts['os_family'] == 'Darwin'
 
 - name: Hook direnv into bash
   ansible.builtin.lineinfile:

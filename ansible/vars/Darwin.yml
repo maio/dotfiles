@@ -1,0 +1,27 @@
+---
+# Apple Silicon macOS, Homebrew in /opt/homebrew
+shell_packages:
+  - bash  # recent version, macOS ships 3.2
+  - bash-completion
+ssh_packages:
+  - mosh
+cli_packages:
+  - git
+  - curl
+  - tree
+  - ripgrep
+  - the_silver_searcher
+  - jq
+  - vim
+  - watch
+  - rsync
+  - parallel
+  - make  # GNU make 4, macOS ships 3.81
+emacs_packages:
+  - aspell
+  - shellcheck
+  - direnv
+  - fd
+dev_packages:
+  - imagemagick
+  - npm

@@ -1,9 +1,16 @@
 ---
-- name: Install a recent bash
-  community.general.homebrew:
-    name: bash
+- name: Install shell packages (Debian)
+  ansible.builtin.apt:
+    name: "{{ shell_packages }}"
     state: present
-  when: ansible_facts['system'] == 'Darwin'
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Install shell packages (macOS)
+  community.general.homebrew:
+    name: "{{ shell_packages }}"
+    state: present
+  when: ansible_facts['os_family'] == 'Darwin'
 
 - name: Put bin dirs first on PATH (~/bin ~/.local/bin /usr/local/bin)
   ansible.builtin.lineinfile:
@@ -31,7 +38,7 @@
     mode: '0644'
     regexp: /Applications/Emacs.app/Contents/MacOS/
     line: export PATH="/Applications/Emacs.app/Contents/MacOS/:$PATH"
-  when: ansible_facts['system'] == 'Darwin'
+  when: ansible_facts['os_family'] == 'Darwin'
 
 - name: Set the user's prompt
   ansible.builtin.lineinfile:
@@ -62,4 +69,4 @@
     mode: '0644'
     regexp: alias tar
     line: alias tar='COPYFILE_DISABLE=1 tar'
-  when: ansible_facts['system'] == 'Darwin'
+  when: ansible_facts['os_family'] == 'Darwin'

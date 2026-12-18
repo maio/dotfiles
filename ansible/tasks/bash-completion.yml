@@ -1,16 +1,5 @@
 ---
-- name: Install bash-completion (macOS)
-  community.general.homebrew:
-    name: bash-completion
-    state: present
-  when: ansible_facts['system'] == 'Darwin'
-
-- name: Install bash-completion (Linux)
-  ansible.builtin.package:
-    name: bash-completion
-    state: present
-  become: true
-  when: ansible_facts['system'] == 'Linux'
+# bash-completion itself is installed from shell_packages (vars/)
 
 # Ubuntu's default .bashrc loads it, minimal ones (e.g. sandboxes) don't;
 # it also provides __git_ps1 for the prompt
@@ -23,14 +12,14 @@
     line: >-
       if [ -z "$BASH_COMPLETION_VERSINFO" ] && [ -f /usr/share/bash-completion/bash_completion ];
       then . /usr/share/bash-completion/bash_completion; fi
-  when: ansible_facts['system'] == 'Linux'
+  when: ansible_facts['os_family'] == 'Debian'
 
 - name: Install ~/.bash_profile.completion
   ansible.builtin.copy:
     src: bash_profile.completion
     dest: ~/.bash_profile.completion
     mode: '0644'
-  when: ansible_facts['system'] == 'Darwin'
+  when: ansible_facts['os_family'] == 'Darwin'
 
 - name: Source ~/.bash_profile.completion from ~/.bash_profile
   ansible.builtin.lineinfile:
@@ -39,4 +28,4 @@
     mode: '0644'
     regexp: completion
     line: . ~/.bash_profile.completion
-  when: ansible_facts['system'] == 'Darwin'
+  when: ansible_facts['os_family'] == 'Darwin'

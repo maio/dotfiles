@@ -1,34 +1,16 @@
 ---
-- name: Install CLI packages (Linux)
-  ansible.builtin.package:
-    name:
-      - git
-      - curl
-      - tree
-      - ripgrep
-      - jq
-      - vim
-      - rsync
-      - parallel
+- name: Install CLI packages (Debian)
+  ansible.builtin.apt:
+    name: "{{ cli_packages }}"
     state: present
   become: true
-  when: ansible_facts['system'] == 'Linux'
+  when: ansible_facts['os_family'] == 'Debian'
 
 - name: Install CLI packages (macOS)
   community.general.homebrew:
-    name:
-      - git
-      - curl
-      - tree
-      - ripgrep
-      - the_silver_searcher
-      - jq
-      - vim
-      - watch
-      - rsync
-      - parallel
+    name: "{{ cli_packages }}"
     state: present
-  when: ansible_facts['system'] == 'Darwin'
+  when: ansible_facts['os_family'] == 'Darwin'
 
 # Nothing needs brew's OpenSSL first on PATH; remove the old Intel-only
 # openssl@1.1 block from existing ~/.bashrc files
@@ -37,4 +19,4 @@
     path: ~/.bashrc
     marker: "# {mark} Use OpenSSL from brew by default"
     state: absent
-  when: ansible_facts['system'] == 'Darwin'
+  when: ansible_facts['os_family'] == 'Darwin'

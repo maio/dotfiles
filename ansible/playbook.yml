@@ -1,6 +1,8 @@
 ---
 # Groups are tags; the Makefile targets pick them (make install, make install-dev).
-# OS-specific tasks select themselves via ansible_facts['system'].
+# Supported: Ubuntu (and Debian in Docker sandboxes) and Apple Silicon macOS.
+# Package lists live in vars/<os_family>.yml; other OS-specific tasks check
+# ansible_facts['os_family'] ('Debian' or 'Darwin').
 - name: Set up this machine
   hosts: localhost
   connection: local
@@ -14,6 +16,17 @@
     doom_version: 49213b43777c7bda1f59741aed40e55a6484d2c7
     # Records the doom commit and emacs/doom config of the last successful doom sync
     doom_sync_stamp: "{{ ansible_facts['env']['HOME'] }}/.local/state/dotfiles/doom-sync.sha1"
+  pre_tasks:
+    - name: Check that this OS is supported
+      ansible.builtin.assert:
+        that: >-
+          ansible_facts['os_family'] == 'Debian'
+          or (ansible_facts['os_family'] == 'Darwin' and ansible_facts['architecture'] == 'arm64')
+        fail_msg: Only Ubuntu/Debian and Apple Silicon macOS are supported
+      tags: [always]
+    - name: Load package lists for this OS
+      ansible.builtin.include_vars: "vars/{{ ansible_facts['os_family'] }}.yml"
+      tags: [always]
   tasks:
     - name: Shell
       ansible.builtin.import_tasks: tasks/shell.yml
@@ -23,9 +36,6 @@
       tags: [shell]
     - name: SSH
       ansible.builtin.import_tasks: tasks/ssh.yml
-      tags: [ssh]
-    - name: Mosh
-      ansible.builtin.import_tasks: tasks/mosh.yml
       tags: [ssh]
     - name: CLI tools
       ansible.builtin.import_tasks: tasks/cli.yml
@@ -38,9 +48,6 @@
       tags: [emacs]
     - name: Development tools
       ansible.builtin.import_tasks: tasks/dev.yml
-      tags: [dev]
-    - name: Java
-      ansible.builtin.import_tasks: tasks/java.yml
       tags: [dev]
   handlers:
     - name: Doom handlers
