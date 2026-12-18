@@ -38,15 +38,24 @@
     version: "{{ doom_version }}"
   register: doom_checkout
 
+# A new checkout (pin bumped, `doom upgrade` undone, ~/.emacs.d recreated)
+# needs a sync even when the stamp matches the pin from an earlier sync.
+# Deleting the stamp now, not after the sync, keeps a failed sync retrying.
+- name: Invalidate the doom sync stamp after a checkout change
+  ansible.builtin.file:
+    path: "{{ doom_sync_stamp }}"
+    state: absent
+  when: doom_checkout.before != doom_checkout.after
+
 - name: Link the Doom config
   ansible.builtin.file:
     src: "{{ playbook_dir }}/../emacs/doom"
     dest: ~/.doom.d
     state: link
 
-# doom sync runs when the doom commit or the config changed since the last
-# successful sync; the stamp is written by a handler after the sync handler,
-# so a failed sync is retried on the next run
+# doom sync runs when the doom commit or the config (file names and
+# contents) changed since the last successful sync; the stamp is written by a
+# handler after the sync handler, so a failed sync is retried on the next run
 - name: Checksum the Doom config
   ansible.builtin.find:
     paths: "{{ playbook_dir }}/../emacs/doom"
@@ -68,8 +77,11 @@
 
 - name: Check whether doom needs a sync
   vars:
+    doom_config_files: "{{ doom_config.files | sort(attribute='path') }}"
+    doom_config_names: "{{ doom_config_files | map(attribute='path') | map('relpath', playbook_dir ~ '/../emacs/doom') | list }}"
+    doom_config_sums: "{{ doom_config_files | map(attribute='checksum') | list }}"
     doom_sync_expected: >-
-      {{ ([doom_checkout.after] + (doom_config.files | sort(attribute='path') | map(attribute='checksum') | list))
+      {{ ([doom_checkout.after] + (doom_config_names | zip(doom_config_sums) | map('join', ':') | list))
       | join(' ') | hash('sha1') }}
   ansible.builtin.set_fact:
     doom_sync_wanted: "{{ doom_sync_expected }}"
