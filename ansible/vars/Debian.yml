@@ -20,6 +20,8 @@ emacs_packages:
   - shellcheck
   - direnv
   - fd-find  # binary is fdfind, which doom looks for
+# nodejs comes from NodeSource's node_<major>.x repo (tasks/dev.yml)
+nodejs_major: 24
 dev_packages:
   - imagemagick
   - openjdk-25-jdk
