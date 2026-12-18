@@ -12,6 +12,25 @@
     state: present
   when: ansible_facts['os_family'] == 'Darwin'
 
+# On macOS shells use Emacs.app when it is installed (shell/bash/path.bash);
+# otherwise install Homebrew's emacs. doom sync runs with the same one.
+- name: Look for Emacs.app
+  ansible.builtin.stat:
+    path: /Applications/Emacs.app/Contents/MacOS/Emacs
+  register: emacs_app
+  when: ansible_facts['os_family'] == 'Darwin'
+
+- name: Install Emacs (macOS without Emacs.app)
+  community.general.homebrew:
+    name: emacs
+    state: present
+  when: ansible_facts['os_family'] == 'Darwin' and not emacs_app.stat.exists
+
+- name: Pick the Emacs for doom sync (macOS)
+  ansible.builtin.set_fact:
+    doom_emacs: "{{ emacs_app.stat.path if emacs_app.stat.exists else '/opt/homebrew/bin/emacs' }}"
+  when: ansible_facts['os_family'] == 'Darwin'
+
 - name: Check out Doom Emacs
   ansible.builtin.git:
     repo: https://github.com/doomemacs/doomemacs
