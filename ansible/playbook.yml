@@ -1,6 +1,8 @@
+---
 # Groups are tags; the Makefile targets pick them (make install, make install-dev).
 # OS-specific tasks select themselves via ansible_facts['system'].
-- hosts: localhost
+- name: Set up this machine
+  hosts: localhost
   connection: local
   vars:
     # Docker sandbox (sbx) sets SANDBOX_ID
@@ -8,25 +10,34 @@
     # Shown after the hostname in the prompt
     host_suffix: "{{ '.sbx' if in_sandbox else '' }}"
   tasks:
-    - import_tasks: 'tasks/shell.yml'
+    - name: Shell
+      ansible.builtin.import_tasks: tasks/shell.yml
       tags: [shell]
-    - import_tasks: 'tasks/bash-completion.yml'
+    - name: Bash completion
+      ansible.builtin.import_tasks: tasks/bash-completion.yml
       tags: [shell]
-    - import_tasks: 'tasks/ssh.yml'
+    - name: SSH
+      ansible.builtin.import_tasks: tasks/ssh.yml
       tags: [ssh]
-    - import_tasks: 'tasks/mosh.yml'
+    - name: Mosh
+      ansible.builtin.import_tasks: tasks/mosh.yml
       tags: [ssh]
-    - import_tasks: 'tasks/cli.yml'
+    - name: CLI tools
+      ansible.builtin.import_tasks: tasks/cli.yml
       tags: [cli]
-    - import_tasks: 'tasks/make.yml'
+    - name: GNU make
+      ansible.builtin.import_tasks: tasks/make.yml
       tags: [cli]
-    - import_tasks: 'tasks/doom-emacs.yml'
+    - name: Doom Emacs
+      ansible.builtin.import_tasks: tasks/doom-emacs.yml
       tags: [emacs]
       vars:
         # Checksum of emacs/doom as of the last successful doom sync
         doom_sync_stamp: "{{ ansible_facts['env']['HOME'] }}/.local/state/dotfiles/doom-config.sha1"
         doom_config_checksum: "{{ doom_config.files | sort(attribute='path') | map(attribute='checksum') | join(' ') | hash('sha1') }}"
-    - import_tasks: 'tasks/dev.yml'
+    - name: Development tools
+      ansible.builtin.import_tasks: tasks/dev.yml
       tags: [dev]
-    - import_tasks: 'tasks/java.yml'
+    - name: Java
+      ansible.builtin.import_tasks: tasks/java.yml
       tags: [dev]

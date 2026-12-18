@@ -1,27 +1,65 @@
 ---
-
-- name: bash (recent version)
-  homebrew: name=bash state=present
+- name: Install a recent bash
+  community.general.homebrew:
+    name: bash
+    state: present
   when: ansible_facts['system'] == 'Darwin'
 
-- name: bin dirs with preference (~/bin ~/.local/bin /usr/local/bin)
-  lineinfile: dest=~/.bashrc create=yes regexp='PATH.+{{ ansible_facts['env']['HOME'] }}/bin' line='export PATH="{{ ansible_facts['env']['HOME'] }}/bin:{{ ansible_facts['env']['HOME'] }}/.local/bin:{{ ansible_facts['env']['HOME'] }}/Projects/maiorepo/bin:/usr/local/bin:$PATH"' insertbefore=BOF
+- name: Put bin dirs first on PATH (~/bin ~/.local/bin /usr/local/bin)
+  ansible.builtin.lineinfile:
+    dest: ~/.bashrc
+    create: true
+    mode: '0644'
+    regexp: "PATH.+{{ ansible_facts['env']['HOME'] }}/bin"
+    line: >-
+      export PATH="{{ ansible_facts['env']['HOME'] }}/bin:{{ ansible_facts['env']['HOME'] }}/.local/bin:{{
+      ansible_facts['env']['HOME'] }}/Projects/maiorepo/bin:/usr/local/bin:$PATH"
+    insertbefore: BOF
 
-- name: CDPATH
-  lineinfile: dest=~/.bashrc create=yes regexp='export CDPATH' line='export CDPATH=".:{{ ansible_facts['env']['HOME'] }}:{{ ansible_facts['env']['HOME'] }}/Projects"'
+- name: Set CDPATH
+  ansible.builtin.lineinfile:
+    dest: ~/.bashrc
+    create: true
+    mode: '0644'
+    regexp: export CDPATH
+    line: export CDPATH=".:{{ ansible_facts['env']['HOME'] }}:{{ ansible_facts['env']['HOME'] }}/Projects"
 
-- name: Emacs PATH
-  lineinfile: dest=~/.bashrc create=yes regexp='/Applications/Emacs.app/Contents/MacOS/' line='export PATH="/Applications/Emacs.app/Contents/MacOS/:$PATH"'
+- name: Put Emacs.app on PATH
+  ansible.builtin.lineinfile:
+    dest: ~/.bashrc
+    create: true
+    mode: '0644'
+    regexp: /Applications/Emacs.app/Contents/MacOS/
+    line: export PATH="/Applications/Emacs.app/Contents/MacOS/:$PATH"
   when: ansible_facts['system'] == 'Darwin'
 
-- name: user's prompt
-  lineinfile: dest=~/.bashrc create=yes regexp='export PS1' line='export PS1=\'\\n\\t \[\033[01;32m\]\u@\h{{ host_suffix }}:\[\033[01;34m\]\w\[\033[31m\]\[\e[91m\]$(GIT_PS1_SHOWDIRTYSTATE=1 __git_ps1)\[\e[00m\] \[\033[01;34m\]$\[\033[00m\] \''
+- name: Set the user's prompt
+  ansible.builtin.lineinfile:
+    dest: ~/.bashrc
+    create: true
+    mode: '0644'
+    regexp: export PS1
+    line: >-
+      export PS1='\n\t \[\033[01;32m\]\u@\h{{ host_suffix }}:\[\033[01;34m\]\w\[\033[31m\]\[\e[91m\]$(GIT_PS1_SHOWDIRTYSTATE=1
+      __git_ps1)\[\e[00m\] \[\033[01;34m\]$\[\033[00m\] '
 
-- name: root's prompt
-  lineinfile: dest=~/.bashrc create=yes regexp='export PS1' line='export PS1="\[\033[38;5;9m\]\u\[\033[01;32m\]@\h{{ host_suffix }}:\[\033[01;34m\]\w\[\033[31m\] \[\033[01;34m\]#\[\033[00m\] "'
-  become: yes
+- name: Set root's prompt
+  ansible.builtin.lineinfile:
+    dest: ~/.bashrc
+    create: true
+    mode: '0644'
+    regexp: export PS1
+    line: >-
+      export PS1="\[\033[38;5;9m\]\u\[\033[01;32m\]@\h{{ host_suffix }}:\[\033[01;34m\]\w\[\033[31m\]
+      \[\033[01;34m\]#\[\033[00m\] "
+  become: true
 
 # http://superuser.com/questions/61185/why-do-i-get-files-like-foo-in-my-tarball-on-os-x
-- name: tar
-  lineinfile: dest=~/.bashrc create=yes regexp='alias tar' line="alias tar='COPYFILE_DISABLE=1 tar'"
+- name: Keep macOS metadata out of tarballs
+  ansible.builtin.lineinfile:
+    dest: ~/.bashrc
+    create: true
+    mode: '0644'
+    regexp: alias tar
+    line: alias tar='COPYFILE_DISABLE=1 tar'
   when: ansible_facts['system'] == 'Darwin'

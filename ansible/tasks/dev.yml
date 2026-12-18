@@ -1,17 +1,17 @@
 ---
-
-- name: nodesource key
-  get_url:
+- name: Add the NodeSource apt key
+  ansible.builtin.get_url:
     url: https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key
     dest: /etc/apt/keyrings/nodesource.asc
     mode: '0644'
   register: nodesource_key
-  become: yes
+  become: true
   when: ansible_facts['system'] == 'Linux'
 
-- name: nodesource repo
-  copy:
+- name: Add the NodeSource apt repo
+  ansible.builtin.copy:
     dest: /etc/apt/sources.list.d/nodesource.sources
+    mode: '0644'
     content: |
       Types: deb
       URIs: https://deb.nodesource.com/node_24.x
@@ -19,55 +19,58 @@
       Components: main
       Signed-By: /etc/apt/keyrings/nodesource.asc
   register: nodesource_repo
-  become: yes
+  become: true
   when: ansible_facts['system'] == 'Linux'
 
 # Prefer NodeSource's nodejs over Ubuntu's
-- name: nodesource pin
-  copy:
+- name: Pin nodejs to NodeSource
+  ansible.builtin.copy:
     dest: /etc/apt/preferences.d/nodejs
+    mode: '0644'
     content: |
       Package: nodejs
       Pin: origin deb.nodesource.com
       Pin-Priority: 600
-  become: yes
+  become: true
   when: ansible_facts['system'] == 'Linux'
 
 # Also refresh when apt has no NodeSource lists yet, e.g. after an earlier
 # run wrote the repo file and then failed before apt-get update
-- name: nodesource package lists
-  find:
+- name: Find NodeSource package lists
+  ansible.builtin.find:
     paths: /var/lib/apt/lists
-    patterns: 'deb.nodesource.com_*_Packages*'
+    patterns: deb.nodesource.com_*_Packages*
   register: nodesource_lists
   when: ansible_facts['system'] == 'Linux'
 
-- name: nodejs
-  apt:
+- name: Install nodejs
+  ansible.builtin.apt:
     name: nodejs
     state: present
     update_cache: "{{ nodesource_key is changed or nodesource_repo is changed or nodesource_lists.matched == 0 }}"
-  become: yes
+  become: true
   when: ansible_facts['system'] == 'Linux'
 
-- name: imagemagick
-  package: name=imagemagick state=present
-  become: yes
+- name: Install imagemagick
+  ansible.builtin.package:
+    name: imagemagick
+    state: present
+  become: true
   when: ansible_facts['system'] == 'Linux'
 
-- name: install macos packages
-  homebrew:
+- name: Install development packages (macOS)
+  community.general.homebrew:
     name:
       - imagemagick
       - npm
     state: present
   when: ansible_facts['system'] == 'Darwin'
 
-- name: install global node packages
-  npm:
-    global: yes
+- name: Install global node packages
+  community.general.npm:
+    global: true
     name: "{{ item }}"
-  with_items:
+  loop:
     - http-server
     - browser-sync
   # NodeSource's nodejs installs into /usr and needs root; Homebrew's npm

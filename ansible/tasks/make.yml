@@ -1,9 +1,15 @@
 ---
-
-- name: make
-  homebrew: name=make state=present
+- name: Install GNU make
+  community.general.homebrew:
+    name: make
+    state: present
   when: ansible_facts['system'] == 'Darwin'
 
-- name: MAKE_PATH
-  lineinfile: dest=~/.bashrc create=yes regexp='export PATH.*gnubin' line='export PATH="/opt/homebrew/opt/make/libexec/gnubin:$PATH"'
+- name: Put GNU make first on PATH
+  ansible.builtin.lineinfile:
+    dest: ~/.bashrc
+    create: true
+    mode: '0644'
+    regexp: export PATH.*gnubin
+    line: export PATH="/opt/homebrew/opt/make/libexec/gnubin:$PATH"
   when: ansible_facts['system'] == 'Darwin'

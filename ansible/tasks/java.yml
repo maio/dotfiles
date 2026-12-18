@@ -1,6 +1,7 @@
 ---
-
-- name: openjdk-25-jdk
-  package: name=openjdk-25-jdk state=present
-  become: yes
+- name: Install OpenJDK 25
+  ansible.builtin.package:
+    name: openjdk-25-jdk
+    state: present
+  become: true
   when: ansible_facts['system'] == 'Linux'

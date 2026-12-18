@@ -1,7 +1,6 @@
 ---
-
-- name: emacs
-  package:
+- name: Install Emacs and tools (Linux)
+  ansible.builtin.package:
     name:
       - emacs-nox
       - aspell
@@ -10,11 +9,11 @@
       - direnv
       - fd-find  # binary is fdfind, which doom looks for
     state: present
-  become: yes
+  become: true
   when: ansible_facts['system'] == 'Linux'
 
-- name: emacs tools
-  homebrew:
+- name: Install Emacs tools (macOS)
+  community.general.homebrew:
     name:
       - aspell
       - shellcheck
@@ -23,62 +22,78 @@
     state: present
   when: ansible_facts['system'] == 'Darwin'
 
-- name: direnv hook
-  lineinfile: dest=~/.bashrc create=yes regexp='direnv hook' line='eval "$(direnv hook bash)"'
+- name: Hook direnv into bash
+  ansible.builtin.lineinfile:
+    dest: ~/.bashrc
+    create: true
+    mode: '0644'
+    regexp: direnv hook
+    line: eval "$(direnv hook bash)"
 
-- name: checkout doom emacs
-  git:
+- name: Check out Doom Emacs
+  ansible.builtin.git:  # noqa: latest[git] - pinned in a later change
     repo: https://github.com/doomemacs/doomemacs
     dest: ~/.emacs.d
   register: checkout_result
 
-- name: doom PATH
-  lineinfile: dest=~/.bashrc create=yes regexp='\.emacs\.d/bin' line='export PATH="$HOME/.emacs.d/bin:$PATH"'
+- name: Put doom on PATH
+  ansible.builtin.lineinfile:
+    dest: ~/.bashrc
+    create: true
+    mode: '0644'
+    regexp: \.emacs\.d/bin
+    line: export PATH="$HOME/.emacs.d/bin:$PATH"
 
-- name: e alias
-  lineinfile: dest=~/.bashrc create=yes regexp='alias e=' line="alias e='doom emacs -nw'"
+- name: Add the e alias
+  ansible.builtin.lineinfile:
+    dest: ~/.bashrc
+    create: true
+    mode: '0644'
+    regexp: alias e=
+    line: alias e='doom emacs -nw'
 
-- name: doom emacs config
-  file:
-    src: "{{playbook_dir}}/../emacs/doom"
-    dest: "~/.doom.d"
+- name: Link the Doom config
+  ansible.builtin.file:
+    src: "{{ playbook_dir }}/../emacs/doom"
+    dest: ~/.doom.d
     state: link
 
 # doom sync runs when doom itself was updated or the config changed since
 # the last successful sync; the stamp is written only after sync succeeds
-- name: doom config files
-  find:
+- name: Checksum the Doom config
+  ansible.builtin.find:
     paths: "{{ playbook_dir }}/../emacs/doom"
-    recurse: yes
-    get_checksum: yes
+    recurse: true
+    get_checksum: true
   register: doom_config
 
-- name: last synced doom config
-  slurp:
+- name: Read the last synced Doom config checksum
+  ansible.builtin.slurp:
     src: "{{ doom_sync_stamp }}"
   register: doom_synced
   failed_when: false
 
-- name: sync doom emacs
-  command: "{{ ansible_facts['env']['HOME'] }}/.emacs.d/bin/doom sync"
+- name: Run doom sync
+  ansible.builtin.command: "{{ ansible_facts['env']['HOME'] }}/.emacs.d/bin/doom sync"
+  changed_when: true
   when: >-
     checkout_result.before != checkout_result.after
     or (doom_synced.content | default('') | b64decode | trim) != doom_config_checksum
 
-- name: doom sync stamp dir
-  file:
+- name: Create the doom sync stamp dir
+  ansible.builtin.file:
     path: "{{ doom_sync_stamp | dirname }}"
     state: directory
     mode: '0755'
 
-- name: doom sync stamp
-  copy:
+- name: Write the doom sync stamp
+  ansible.builtin.copy:
     dest: "{{ doom_sync_stamp }}"
     content: "{{ doom_config_checksum }}\n"
     mode: '0644'
 
-- name: remove old doom checksum files
-  file:
+- name: Remove the old doom checksum files
+  ansible.builtin.file:
     path: "{{ ansible_facts['env']['HOME'] }}/{{ item }}"
     state: absent
   loop:
