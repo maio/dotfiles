@@ -26,6 +26,3 @@
       tags: [dev]
     - import_tasks: 'playbooks/java.yml'
       tags: [dev]
-    # - import_tasks: 'playbooks/ipython.yml'
-    # - import_tasks: 'playbooks/lein.yml'
-    # - import_tasks: 'playbooks/erlang.yml'
