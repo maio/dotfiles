@@ -18,7 +18,7 @@ ifneq ($(shell sudo -k -n true 2>/dev/null && echo yes),yes)
 	ASK_BECOME_PASS := --ask-become-pass
 endif
 
-PLAYBOOK := $(ANSIBLE_BIN) -i localhost $(ASK_BECOME_PASS) $(BECOME_EXE) playbook.yml
+PLAYBOOK := $(ANSIBLE_BIN) $(ASK_BECOME_PASS) $(BECOME_EXE) playbook.yml
 
 # Groups are tags in playbook.yml
 .PHONY: install install-dev

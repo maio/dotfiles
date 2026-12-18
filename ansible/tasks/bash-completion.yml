@@ -15,7 +15,7 @@
   when: ansible_facts['system'] == 'Linux'
 
 - name: bash-completion -> profile
-  copy: src=playbooks/bash-completion/bash_profile.completion dest=~/.bash_profile.completion
+  copy: src=bash_profile.completion dest=~/.bash_profile.completion
   when: ansible_facts['system'] == 'Darwin'
 
 - name: bash-completion -> profile source

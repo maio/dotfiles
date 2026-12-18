@@ -1,0 +1,5 @@
+---
+# Bundled with the apt and Homebrew `ansible` packages; needed only with
+# a bare ansible-core: ansible-galaxy collection install -r requirements.yml
+collections:
+  - name: community.general

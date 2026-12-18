@@ -8,25 +8,25 @@
     # Shown after the hostname in the prompt
     host_suffix: "{{ '.sbx' if in_sandbox else '' }}"
   tasks:
-    - import_tasks: 'playbooks/shell.yml'
+    - import_tasks: 'tasks/shell.yml'
       tags: [shell]
-    - import_tasks: 'playbooks/bash-completion.yml'
+    - import_tasks: 'tasks/bash-completion.yml'
       tags: [shell]
-    - import_tasks: 'playbooks/ssh.yml'
+    - import_tasks: 'tasks/ssh.yml'
       tags: [ssh]
-    - import_tasks: 'playbooks/mosh.yml'
+    - import_tasks: 'tasks/mosh.yml'
       tags: [ssh]
-    - import_tasks: 'playbooks/cli.yml'
+    - import_tasks: 'tasks/cli.yml'
       tags: [cli]
-    - import_tasks: 'playbooks/make.yml'
+    - import_tasks: 'tasks/make.yml'
       tags: [cli]
-    - import_tasks: 'playbooks/doom-emacs.yml'
+    - import_tasks: 'tasks/doom-emacs.yml'
       tags: [emacs]
       vars:
         # Checksum of emacs/doom as of the last successful doom sync
         doom_sync_stamp: "{{ ansible_facts['env']['HOME'] }}/.local/state/dotfiles/doom-config.sha1"
         doom_config_checksum: "{{ doom_config.files | sort(attribute='path') | map(attribute='checksum') | join(' ') | hash('sha1') }}"
-    - import_tasks: 'playbooks/dev.yml'
+    - import_tasks: 'tasks/dev.yml'
       tags: [dev]
-    - import_tasks: 'playbooks/java.yml'
+    - import_tasks: 'tasks/java.yml'
       tags: [dev]
