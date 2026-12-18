@@ -7,8 +7,6 @@ else
 	ANSIBLE_BIN := /usr/bin/ansible-playbook
 endif
 
-ANSIBLE_BIN ?= /usr/bin/ansible-playbook
-
 # Ubuntu's default sudo-rs rewrites the password prompt so ansible never
 # recognizes it; use classic sudo when it's installed alongside
 ifneq ($(wildcard /usr/bin/sudo.ws),)
@@ -39,5 +37,5 @@ install-dev: $(ANSIBLE_BIN)
 	@brew install ansible
 
 /opt/homebrew/bin/brew:
-	/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+	/bin/bash -c "$$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 
