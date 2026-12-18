@@ -5,6 +5,7 @@
     url: https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key
     dest: /etc/apt/keyrings/nodesource.asc
     mode: '0644'
+  register: nodesource_key
   become: yes
   when: ansible_facts['system'] == 'Linux'
 
@@ -32,11 +33,20 @@
   become: yes
   when: ansible_facts['system'] == 'Linux'
 
+# Also refresh when apt has no NodeSource lists yet, e.g. after an earlier
+# run wrote the repo file and then failed before apt-get update
+- name: nodesource package lists
+  find:
+    paths: /var/lib/apt/lists
+    patterns: 'deb.nodesource.com_*_Packages*'
+  register: nodesource_lists
+  when: ansible_facts['system'] == 'Linux'
+
 - name: nodejs
   apt:
     name: nodejs
     state: present
-    update_cache: "{{ nodesource_repo is changed }}"
+    update_cache: "{{ nodesource_key is changed or nodesource_repo is changed or nodesource_lists.matched == 0 }}"
   become: yes
   when: ansible_facts['system'] == 'Linux'
 
