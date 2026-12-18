@@ -11,6 +11,14 @@ make -C linux install      # or -C osx: fonts and OS settings, then the playbook
 make -C ansible install-dev  # optional: node, imagemagick, JDK
 ```
 
+The shell settings are for bash. macOS starts zsh by default; switch your
+login shell to Homebrew's bash once the playbook has installed it:
+
+```sh
+echo /opt/homebrew/bin/bash | sudo tee -a /etc/shells
+chsh -s /opt/homebrew/bin/bash
+```
+
 `ansible/Makefile` installs Ansible itself (apt, or Homebrew which it also
 installs), asks for the sudo password only when sudo needs one, and runs
 `ansible/playbook.yml` locally:

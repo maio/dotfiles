@@ -1,4 +1,5 @@
 install:
+	@mkdir -p ~/.config/karabiner
 	@ln -sf `pwd`/karabiner.json "/Users/$(USER)/.config/karabiner/karabiner.json"
 	$(MAKE) install-fonts
 	@mkdir -p ~/Library/KeyBindings
