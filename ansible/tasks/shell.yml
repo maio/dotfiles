@@ -12,26 +12,55 @@
     state: present
   when: ansible_facts['os_family'] == 'Darwin'
 
-# Lines that earlier versions of this playbook added one by one; they now
-# live in shell/bash/. These cleanup tasks can go once every machine has run
-# them.
+# Create files with a default mode, but keep the mode of existing ones
+# (lineinfile's mode would also chmod them)
+- name: Create ~/.bashrc if missing
+  ansible.builtin.copy:
+    dest: ~/.bashrc
+    content: ""
+    force: false
+    mode: '0644'
+
+# Lines that earlier versions of this playbook wrote into ~/.bashrc; they now
+# live in shell/bash/. Only these exact lines are removed, so edited or
+# unrelated settings stay. These cleanup tasks can go once every machine has
+# run them.
 - name: Remove the old per-line settings from ~/.bashrc
   ansible.builtin.lineinfile:
     path: ~/.bashrc
-    regexp: "{{ item }}"
+    line: "{{ item }}"
     state: absent
+    # Refuse to leave e.g. an empty if/fi behind
+    validate: bash -n %s
+  vars:
+    h: "{{ ansible_facts['env']['HOME'] }}"
   loop:
-    - ^export PATH=.*{{ ansible_facts['env']['HOME'] | regex_escape }}/bin
-    - ^export CDPATH=
-    - ^export PATH="/Applications/Emacs\.app/Contents/MacOS/:\$PATH"$
-    - ^export PS1=
-    - ^alias tar='COPYFILE_DISABLE=1 tar'$
-    - ^if \[ -z "\$BASH_COMPLETION_VERSINFO" \] && \[ -f /usr/share/bash-completion/bash_completion \]
-    - ^eval \$\(keychain --eval\)$
-    - ^export PATH="/(usr/local|opt/homebrew)/opt/make/libexec/gnubin:\$PATH"$
-    - ^eval "\$\(direnv hook bash\)"$
-    - ^export PATH="\$HOME/\.emacs\.d/bin:\$PATH"$
-    - ^alias e='doom emacs -nw'$
+    - export PATH="{{ h }}/bin:{{ h }}/.local/bin:{{ h }}/Projects/maiorepo/bin:/usr/local/bin:$PATH"
+    - export PATH="{{ h }}/bin:{{ h }}/Projects/maiorepo/bin:/usr/local/bin:$PATH"
+    - export PATH="~/bin:~/Projects/maiorepo/bin:/usr/local/bin:$PATH"
+    - export PATH="~/bin:/usr/local/bin:$PATH"
+    - export CDPATH=".:{{ h }}:{{ h }}/Projects"
+    - export CDPATH=".:{{ h }}/:{{ h }}/Projects/bitsafe:{{ h }}/Projects:{{ h }}/Projects/maiorepo"
+    - export CDPATH=".:{{ h }}/:{{ h }}/Projects/bitsafe:{{ h }}/Projects"
+    - export CDPATH=".:~/:~/Projects/bitsafe:~/Projects"
+    - export PATH="/Applications/Emacs.app/Contents/MacOS/:$PATH"
+    - >-
+      export PS1='\n\t \[\033[01;32m\]\u@\h:\[\033[01;34m\]\w\[\033[31m\]\[\e[91m\]$(GIT_PS1_SHOWDIRTYSTATE=1 __git_ps1)\[\e[00m\]
+      \[\033[01;34m\]$\[\033[00m\] '
+    - >-
+      export PS1='\n\t \[\033[01;32m\]\u@\h.sbx:\[\033[01;34m\]\w\[\033[31m\]\[\e[91m\]$(GIT_PS1_SHOWDIRTYSTATE=1 __git_ps1)\[\e[00m\]
+      \[\033[01;34m\]$\[\033[00m\] '
+    - export PS1="\[\033[01;32m\]\u@\h:\[\033[01;34m\]\w\[\033[31m\] \[\033[01;34m\]$\[\033[00m\] "
+    - alias tar='COPYFILE_DISABLE=1 tar'
+    - >-
+      if [ -z "$BASH_COMPLETION_VERSINFO" ] && [ -f /usr/share/bash-completion/bash_completion ];
+      then . /usr/share/bash-completion/bash_completion; fi
+    - eval $(keychain --eval)
+    - export PATH="/usr/local/opt/make/libexec/gnubin:$PATH"
+    - export PATH="/opt/homebrew/opt/make/libexec/gnubin:$PATH"
+    - eval "$(direnv hook bash)"
+    - export PATH="$HOME/.emacs.d/bin:$PATH"
+    - alias e='doom emacs -nw'
 
 - name: Remove the old OpenSSL PATH block from ~/.bashrc
   ansible.builtin.blockinfile:
@@ -42,20 +71,29 @@
 - name: Remove the old bash-completion line from ~/.bash_profile
   ansible.builtin.lineinfile:
     path: ~/.bash_profile
-    regexp: ^\. ~/\.bash_profile\.completion$
+    line: . ~/.bash_profile.completion
     state: absent
   when: ansible_facts['os_family'] == 'Darwin'
 
+- name: Check ~/.bash_profile.completion
+  ansible.builtin.stat:
+    path: ~/.bash_profile.completion
+    checksum_algorithm: sha1
+  register: bash_profile_completion
+  when: ansible_facts['os_family'] == 'Darwin'
+
+# Only the copy this playbook used to install, not one edited since
 - name: Remove ~/.bash_profile.completion
   ansible.builtin.file:
     path: ~/.bash_profile.completion
     state: absent
+  when:
+    - ansible_facts['os_family'] == 'Darwin'
+    - bash_profile_completion.stat.checksum | default('') == 'a47cdcc82806613404b8f8076ff1cae8bdad266e'
 
 - name: Source shell/bash/path.bash at the top of ~/.bashrc
   ansible.builtin.lineinfile:
     path: ~/.bashrc
-    create: true
-    mode: '0644'
     regexp: '# dotfiles: path$'
     line: '[ -f "{{ dotfiles_dir }}/shell/bash/path.bash" ] && . "{{ dotfiles_dir }}/shell/bash/path.bash"  # dotfiles: path'
     insertbefore: BOF
@@ -63,39 +101,68 @@
 - name: Source shell/bash/interactive.bash at the end of ~/.bashrc
   ansible.builtin.lineinfile:
     path: ~/.bashrc
-    create: true
-    mode: '0644'
     regexp: '# dotfiles: interactive$'
     line: >-
       [ -f "{{ dotfiles_dir }}/shell/bash/interactive.bash" ] && . "{{ dotfiles_dir }}/shell/bash/interactive.bash"  # dotfiles:
       interactive
 
-# macOS terminals start login shells, which read ~/.bash_profile but not
-# ~/.bashrc; leave an existing ~/.bash_profile alone if it already mentions it
-- name: Read ~/.bash_profile
+# macOS terminals start login shells, which read the first of ~/.bash_profile,
+# ~/.bash_login and ~/.profile but not ~/.bashrc. Source ~/.bashrc from the one
+# bash reads, unless it already does (a comment mentioning it doesn't count).
+- name: Find the login file bash reads
+  ansible.builtin.stat:
+    path: "~/{{ item }}"
+  loop: [.bash_profile, .bash_login, .profile]
+  register: login_files
+  when: ansible_facts['os_family'] == 'Darwin'
+
+- name: Pick the login file
+  ansible.builtin.set_fact:
+    login_file: >-
+      ~/{{ login_files.results | selectattr('stat.exists') | map(attribute='item') | first | default('.bash_profile', true) }}
+  when: ansible_facts['os_family'] == 'Darwin'
+
+- name: Read the login file
   ansible.builtin.slurp:
-    src: ~/.bash_profile
-  register: bash_profile
+    src: "{{ login_file }}"
+  register: login_file_content
   failed_when: false
   when: ansible_facts['os_family'] == 'Darwin'
 
-- name: Source ~/.bashrc from ~/.bash_profile
-  ansible.builtin.lineinfile:
-    path: ~/.bash_profile
-    create: true
+- name: Create ~/.bash_profile if there is no login file yet
+  ansible.builtin.copy:
+    dest: "{{ login_file }}"
+    content: ""
+    force: false
     mode: '0644'
-    line: '[ -f ~/.bashrc ] && . ~/.bashrc'
+  when: ansible_facts['os_family'] == 'Darwin'
+
+# The BASH_VERSION check matters when this is ~/.profile, which sh also reads
+- name: Source ~/.bashrc from the login file
+  ansible.builtin.lineinfile:
+    path: "{{ login_file }}"
+    line: '[ -n "$BASH_VERSION" ] && [ -f ~/.bashrc ] && . ~/.bashrc'
   when:
     - ansible_facts['os_family'] == 'Darwin'
-    - "'.bashrc' not in (bash_profile.content | default('') | b64decode)"
+    - login_file_content.content | default('') | b64decode is not search(sources_bashrc, multiline=True)
+  vars:
+    sources_bashrc: >-
+      ^[^#\n]*(^|[\s;&|(])(\.|source)\s+["']?(~|\$HOME|\$\{HOME\}|{{ ansible_facts['env']['HOME'] | regex_escape }})/\.bashrc\b
 
 # root's ~/.bashrc is not repo-managed; only its prompt is set
+- name: Create root's ~/.bashrc if missing
+  ansible.builtin.copy:
+    dest: ~/.bashrc
+    content: ""
+    force: false
+    mode: '0644'
+  become: true
+
 - name: Set root's prompt
   ansible.builtin.lineinfile:
     dest: ~/.bashrc
-    create: true
-    mode: '0644'
-    regexp: export PS1
+    # Only this playbook's prompt line (any host suffix), not other PS1 settings
+    regexp: '^export PS1="\\\[\\033\[38;5;9m\\\]\\u\\\[\\033\[01;32m\\\]@\\h'
     line: >-
       export PS1="\[\033[38;5;9m\]\u\[\033[01;32m\]@\h{{ host_suffix }}:\[\033[01;34m\]\w\[\033[31m\]
       \[\033[01;34m\]#\[\033[00m\] "
