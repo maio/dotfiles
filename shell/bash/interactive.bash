@@ -2,6 +2,13 @@
 # Interactive bash settings. Sourced from the end of ~/.bashrc
 # (ansible/tasks/shell.yml), after the distro's own prompt and completion.
 
+# Nothing here is for scripts, bash -c or remote commands; Ubuntu's ~/.bashrc
+# returns early for those, but a minimal or macOS one doesn't
+case $- in
+  *i*) ;;
+  *) return ;;
+esac
+
 export CDPATH=".:$HOME:$HOME/Projects"
 
 # bash-completion; Ubuntu's default ~/.bashrc loads it, minimal ones (e.g.
@@ -26,9 +33,9 @@ if [[ $OSTYPE == darwin* ]]; then
   alias tar='COPYFILE_DISABLE=1 tar'
 fi
 
-# Not in sandboxes: they forward the host's ssh agent and keychain would
-# replace it with an empty one
-if [ -z "${SANDBOX_ID+x}" ] && command -v keychain >/dev/null; then
+# Linux only (macOS has its own ssh agent), and not in sandboxes: they forward
+# the host's ssh agent and keychain would replace it with an empty one
+if [[ $OSTYPE == linux* ]] && [ -z "${SANDBOX_ID+x}" ] && command -v keychain >/dev/null; then
   eval "$(keychain --eval)"
 fi
 
