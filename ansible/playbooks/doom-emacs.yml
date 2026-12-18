@@ -44,11 +44,43 @@
     dest: "~/.doom.d"
     state: link
 
-- name: config checksum
-  shell: cat ~/.doom.d/* | md5sum > ~/.doom.d-checksum-new && diff -N ~/.doom.d-checksum ~/.doom.d-checksum-new || true
-  register: diff_result
-  changed_when: false
+# doom sync runs when doom itself was updated or the config changed since
+# the last successful sync; the stamp is written only after sync succeeds
+- name: doom config files
+  find:
+    paths: "{{ playbook_dir }}/../emacs/doom"
+    recurse: yes
+    get_checksum: yes
+  register: doom_config
+
+- name: last synced doom config
+  slurp:
+    src: "{{ doom_sync_stamp }}"
+  register: doom_synced
+  failed_when: false
 
 - name: sync doom emacs
-  shell: ~/.emacs.d/bin/doom sync && cat ~/.doom.d-checksum-new > ~/.doom.d-checksum
-  when: diff_result.stdout != "" or checkout_result.before != checkout_result.after
+  command: "{{ ansible_facts['env']['HOME'] }}/.emacs.d/bin/doom sync"
+  when: >-
+    checkout_result.before != checkout_result.after
+    or (doom_synced.content | default('') | b64decode | trim) != doom_config_checksum
+
+- name: doom sync stamp dir
+  file:
+    path: "{{ doom_sync_stamp | dirname }}"
+    state: directory
+    mode: '0755'
+
+- name: doom sync stamp
+  copy:
+    dest: "{{ doom_sync_stamp }}"
+    content: "{{ doom_config_checksum }}\n"
+    mode: '0644'
+
+- name: remove old doom checksum files
+  file:
+    path: "{{ ansible_facts['env']['HOME'] }}/{{ item }}"
+    state: absent
+  loop:
+    - .doom.d-checksum
+    - .doom.d-checksum-new
