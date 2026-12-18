@@ -32,6 +32,11 @@
     state: absent
     # Refuse to leave e.g. an empty if/fi behind
     validate: bash -n %s
+  register: legacy_bashrc
+  # Keep such a line (reported below) instead of failing every run
+  failed_when: >-
+    (legacy_bashrc.failed | default(false))
+    and not (legacy_bashrc.msg | default('')).startswith('failed to validate')
   vars:
     h: "{{ ansible_facts['env']['HOME'] }}"
   loop:
@@ -61,6 +66,13 @@
     - eval "$(direnv hook bash)"
     - export PATH="$HOME/.emacs.d/bin:$PATH"
     - alias e='doom emacs -nw'
+
+- name: Report old lines left in ~/.bashrc
+  ansible.builtin.debug:
+    msg: "Not removed from ~/.bashrc, it would no longer parse without it; edit it by hand: {{ item.item }}"
+  loop: "{{ legacy_bashrc.results | selectattr('msg', 'defined') | selectattr('msg', 'match', 'failed to validate') }}"
+  loop_control:
+    label: "{{ item.item }}"
 
 - name: Remove the old OpenSSL PATH block from ~/.bashrc
   ansible.builtin.blockinfile:
