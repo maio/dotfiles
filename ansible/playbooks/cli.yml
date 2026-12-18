@@ -28,14 +28,14 @@
       - watch
       - rsync
       - parallel
-      - openssl
     state: present
   when: ansible_facts['system'] == 'Darwin'
 
-- name: OpenSSL PATH
+# Nothing needs brew's OpenSSL first on PATH; remove the old Intel-only
+# openssl@1.1 block from existing ~/.bashrc files
+- name: OpenSSL PATH (removed)
   blockinfile:
     path: ~/.bashrc
     marker: "# {mark} Use OpenSSL from brew by default"
-    block: |
-      export PATH="/usr/local/opt/openssl@1.1/bin:$PATH"
+    state: absent
   when: ansible_facts['system'] == 'Darwin'
