@@ -7,7 +7,10 @@
 _dotfiles_path_prepend() {
   [ -d "$1" ] || return 0
   PATH=":$PATH:"
-  PATH="${PATH//:$1:/:}"
+  # Repeat: one pass leaves every second of adjacent duplicates (:a:a:)
+  while [[ $PATH == *":$1:"* ]]; do
+    PATH="${PATH//":$1:"/:}"
+  done
   PATH="${PATH#:}"
   PATH="$1:${PATH%:}"
 }
@@ -17,8 +20,11 @@ if [ -x /opt/homebrew/bin/brew ]; then
   eval "$(/opt/homebrew/bin/brew shellenv)"
 fi
 
-# Last one added wins
+# Last one added wins. Homebrew goes ahead of /usr/local/bin, which may hold
+# leftovers of an Intel Homebrew.
 _dotfiles_path_prepend /usr/local/bin
+_dotfiles_path_prepend /opt/homebrew/sbin
+_dotfiles_path_prepend /opt/homebrew/bin
 _dotfiles_path_prepend "$HOME/Projects/maiorepo/bin"
 _dotfiles_path_prepend "$HOME/.local/bin"
 _dotfiles_path_prepend "$HOME/bin"
