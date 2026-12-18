@@ -1,0 +1,79 @@
+---
+- name: Add the NodeSource apt key
+  ansible.builtin.get_url:
+    url: https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key
+    dest: /etc/apt/keyrings/nodesource.asc
+    mode: '0644'
+  register: nodesource_key
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Add the NodeSource apt repo
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/nodesource.sources
+    mode: '0644'
+    content: |
+      Types: deb
+      URIs: https://deb.nodesource.com/node_{{ nodejs_major }}.x
+      Suites: nodistro
+      Components: main
+      Signed-By: /etc/apt/keyrings/nodesource.asc
+  register: nodesource_repo
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'
+
+# Prefer NodeSource's nodejs over Ubuntu's
+- name: Pin nodejs to NodeSource
+  ansible.builtin.copy:
+    dest: /etc/apt/preferences.d/nodejs
+    mode: '0644'
+    content: |
+      Package: nodejs
+      Pin: origin deb.nodesource.com
+      Pin-Priority: 600
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'
+
+# Also refresh when apt has no lists for this repo yet, e.g. after an earlier
+# run wrote the repo file and then failed before apt-get update, or after
+# nodejs_major changed (lists of the old major don't count)
+- name: Find NodeSource package lists
+  ansible.builtin.find:
+    paths: /var/lib/apt/lists
+    patterns: deb.nodesource.com_node%5f{{ nodejs_major }}.x_dists_nodistro_*Packages*
+  register: nodesource_lists
+  when: ansible_facts['os_family'] == 'Debian'
+
+# The version pattern also replaces a distro nodejs (which comes without npm)
+# or one of another major, which state: present alone would keep
+- name: Install nodejs
+  ansible.builtin.apt:
+    name: nodejs={{ nodejs_major }}.*nodesource*
+    state: present
+    update_cache: "{{ nodesource_key is changed or nodesource_repo is changed or nodesource_lists.matched == 0 }}"
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Install development packages (Debian)
+  ansible.builtin.apt:
+    name: "{{ dev_packages }}"
+    state: present
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Install development packages (macOS)
+  community.general.homebrew:
+    name: "{{ dev_packages }}"
+    state: present
+  when: ansible_facts['os_family'] == 'Darwin'
+
+- name: Install global node packages
+  community.general.npm:
+    global: true
+    name: "{{ item }}"
+  loop:
+    - http-server
+    - browser-sync
+  # NodeSource's nodejs installs into /usr and needs root; Homebrew's npm
+  # must run as the user or it leaves root-owned files under /opt/homebrew
+  become: "{{ ansible_facts['os_family'] == 'Debian' }}"

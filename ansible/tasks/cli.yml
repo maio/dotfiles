@@ -1,0 +1,13 @@
+---
+- name: Install CLI packages (Debian)
+  ansible.builtin.apt:
+    name: "{{ cli_packages }}"
+    state: present
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Install CLI packages (macOS)
+  community.general.homebrew:
+    name: "{{ cli_packages }}"
+    state: present
+  when: ansible_facts['os_family'] == 'Darwin'

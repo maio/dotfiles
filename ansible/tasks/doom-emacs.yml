@@ -1,0 +1,99 @@
+---
+- name: Install Emacs packages (Debian)
+  ansible.builtin.apt:
+    name: "{{ emacs_packages }}"
+    state: present
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Install Emacs packages (macOS)
+  community.general.homebrew:
+    name: "{{ emacs_packages }}"
+    state: present
+  when: ansible_facts['os_family'] == 'Darwin'
+
+# On macOS shells use Emacs.app when it is installed (shell/bash/path.bash);
+# otherwise install Homebrew's emacs. doom sync runs with the same one.
+- name: Look for Emacs.app
+  ansible.builtin.stat:
+    path: /Applications/Emacs.app/Contents/MacOS/Emacs
+  register: emacs_app
+  when: ansible_facts['os_family'] == 'Darwin'
+
+- name: Install Emacs (macOS without Emacs.app)
+  community.general.homebrew:
+    name: emacs
+    state: present
+  when: ansible_facts['os_family'] == 'Darwin' and not emacs_app.stat.exists
+
+- name: Pick the Emacs for doom sync (macOS)
+  ansible.builtin.set_fact:
+    doom_emacs: "{{ emacs_app.stat.path if emacs_app.stat.exists else '/opt/homebrew/bin/emacs' }}"
+  when: ansible_facts['os_family'] == 'Darwin'
+
+- name: Check out Doom Emacs
+  ansible.builtin.git:
+    repo: https://github.com/doomemacs/doomemacs
+    dest: ~/.emacs.d
+    version: "{{ doom_version }}"
+  register: doom_checkout
+
+# A new checkout (pin bumped, `doom upgrade` undone, ~/.emacs.d recreated)
+# needs a sync even when the stamp matches the pin from an earlier sync.
+# Deleting the stamp now, not after the sync, keeps a failed sync retrying.
+- name: Invalidate the doom sync stamp after a checkout change
+  ansible.builtin.file:
+    path: "{{ doom_sync_stamp }}"
+    state: absent
+  when: doom_checkout.before != doom_checkout.after
+
+- name: Link the Doom config
+  ansible.builtin.file:
+    src: "{{ playbook_dir }}/../emacs/doom"
+    dest: ~/.doom.d
+    state: link
+
+# doom sync runs when the doom commit or the config (file names and
+# contents) changed since the last successful sync; the stamp is written by a
+# handler after the sync handler, so a failed sync is retried on the next run
+- name: Checksum the Doom config
+  ansible.builtin.find:
+    paths: "{{ playbook_dir }}/../emacs/doom"
+    recurse: true
+    get_checksum: true
+  register: doom_config
+
+- name: Read the doom sync stamp
+  ansible.builtin.slurp:
+    src: "{{ doom_sync_stamp }}"
+  register: doom_synced
+  failed_when: false
+
+- name: Create the doom sync stamp dir
+  ansible.builtin.file:
+    path: "{{ doom_sync_stamp | dirname }}"
+    state: directory
+    mode: '0755'
+
+- name: Check whether doom needs a sync
+  vars:
+    doom_config_files: "{{ doom_config.files | sort(attribute='path') }}"
+    doom_config_names: "{{ doom_config_files | map(attribute='path') | map('relpath', playbook_dir ~ '/../emacs/doom') | list }}"
+    doom_config_sums: "{{ doom_config_files | map(attribute='checksum') | list }}"
+    doom_sync_expected: >-
+      {{ ([doom_checkout.after] + (doom_config_names | zip(doom_config_sums) | map('join', ':') | list))
+      | join(' ') | hash('sha1') }}
+  ansible.builtin.set_fact:
+    doom_sync_wanted: "{{ doom_sync_expected }}"
+  changed_when: (doom_synced.content | default('') | b64decode | trim) != doom_sync_expected
+  notify:
+    - Run doom sync
+    - Write the doom sync stamp
+
+- name: Remove the old doom checksum files
+  ansible.builtin.file:
+    path: "{{ ansible_facts['env']['HOME'] }}/{{ item }}"
+    state: absent
+  loop:
+    - .doom.d-checksum
+    - .doom.d-checksum-new

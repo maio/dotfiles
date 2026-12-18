@@ -1,0 +1,22 @@
+---
+- name: Install SSH packages (Debian)
+  ansible.builtin.apt:
+    name: "{{ ssh_packages }}"
+    state: present
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Install SSH packages (macOS)
+  community.general.homebrew:
+    name: "{{ ssh_packages }}"
+    state: present
+  when: ansible_facts['os_family'] == 'Darwin'
+
+# Not in sandboxes: they forward the host's ssh agent and keychain would
+# replace it with an empty one (shell/bash/interactive.bash starts it)
+- name: Install keychain
+  ansible.builtin.apt:
+    name: keychain
+    state: present
+  become: true
+  when: ansible_facts['os_family'] == 'Debian' and not in_sandbox

@@ -1,0 +1,27 @@
+---
+# Ubuntu, and Debian in Docker sandboxes
+shell_packages:
+  - bash-completion
+ssh_packages:
+  - mosh
+cli_packages:
+  - git
+  - curl
+  - tree
+  - ripgrep
+  - jq
+  - vim
+  - rsync
+  - parallel
+emacs_packages:
+  - emacs-nox
+  - aspell
+  - aspell-en
+  - shellcheck
+  - direnv
+  - fd-find  # binary is fdfind, which doom looks for
+# nodejs comes from NodeSource's node_<major>.x repo (tasks/dev.yml)
+nodejs_major: 24
+dev_packages:
+  - imagemagick
+  - openjdk-25-jdk

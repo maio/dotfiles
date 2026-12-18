@@ -1,9 +1,0 @@
----
-
-- name: make
-  homebrew: name=make state=present
-  when: ansible_facts['system'] == 'Darwin'
-
-- name: MAKE_PATH
-  lineinfile: dest=~/.bashrc create=yes regexp='export PATH.*gnubin' line='export PATH="/usr/local/opt/make/libexec/gnubin:$PATH"'
-  when: ansible_facts['system'] == 'Darwin'

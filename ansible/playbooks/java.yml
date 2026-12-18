@@ -1,6 +1,0 @@
----
-
-- name: openjdk-25-jdk
-  package: name=openjdk-25-jdk state=present
-  become: yes
-  when: ansible_facts['system'] == 'Linux'

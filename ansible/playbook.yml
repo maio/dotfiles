@@ -1,31 +1,50 @@
+---
 # Groups are tags; the Makefile targets pick them (make install, make install-dev).
-# OS-specific tasks select themselves via ansible_facts['system'].
-- hosts: localhost
+# Supported: Ubuntu (and Debian in Docker sandboxes) and Apple Silicon macOS.
+# Package lists live in vars/<os_family>.yml; other OS-specific tasks check
+# ansible_facts['os_family'] ('Debian' or 'Darwin').
+- name: Set up this machine
+  hosts: localhost
   connection: local
   vars:
     # Docker sandbox (sbx) sets SANDBOX_ID
     in_sandbox: "{{ 'SANDBOX_ID' in ansible_facts['env'] }}"
-    # Shown after the hostname in the prompt
+    # Shown after the hostname in root's prompt
     host_suffix: "{{ '.sbx' if in_sandbox else '' }}"
+    # This repository; ~/.bashrc sources shell/bash/ from here
+    dotfiles_dir: "{{ playbook_dir | dirname }}"
+    # Doom Emacs commit to check out; bump it to upgrade doom (doom's own
+    # `doom upgrade` is undone by the next run)
+    doom_version: 49213b43777c7bda1f59741aed40e55a6484d2c7
+    # Records the doom commit and emacs/doom config of the last successful doom sync
+    doom_sync_stamp: "{{ ansible_facts['env']['HOME'] }}/.local/state/dotfiles/doom-sync.sha1"
+  pre_tasks:
+    - name: Check that this OS is supported
+      ansible.builtin.assert:
+        that: >-
+          ansible_facts['os_family'] == 'Debian'
+          or (ansible_facts['os_family'] == 'Darwin' and ansible_facts['architecture'] == 'arm64')
+        fail_msg: Only Ubuntu/Debian and Apple Silicon macOS are supported
+      tags: [always]
+    - name: Load package lists for this OS
+      ansible.builtin.include_vars: "vars/{{ ansible_facts['os_family'] }}.yml"
+      tags: [always]
   tasks:
-    - import_tasks: 'playbooks/shell.yml'
+    - name: Shell
+      ansible.builtin.import_tasks: tasks/shell.yml
       tags: [shell]
-    - import_tasks: 'playbooks/bash-completion.yml'
-      tags: [shell]
-    - import_tasks: 'playbooks/ssh.yml'
+    - name: SSH
+      ansible.builtin.import_tasks: tasks/ssh.yml
       tags: [ssh]
-    - import_tasks: 'playbooks/mosh.yml'
-      tags: [ssh]
-    - import_tasks: 'playbooks/cli.yml'
+    - name: CLI tools
+      ansible.builtin.import_tasks: tasks/cli.yml
       tags: [cli]
-    - import_tasks: 'playbooks/make.yml'
-      tags: [cli]
-    - import_tasks: 'playbooks/doom-emacs.yml'
+    - name: Doom Emacs
+      ansible.builtin.import_tasks: tasks/doom-emacs.yml
       tags: [emacs]
-    - import_tasks: 'playbooks/dev.yml'
+    - name: Development tools
+      ansible.builtin.import_tasks: tasks/dev.yml
       tags: [dev]
-    - import_tasks: 'playbooks/java.yml'
-      tags: [dev]
-    # - import_tasks: 'playbooks/ipython.yml'
-    # - import_tasks: 'playbooks/lein.yml'
-    # - import_tasks: 'playbooks/erlang.yml'
+  handlers:
+    - name: Doom handlers
+      ansible.builtin.import_tasks: handlers/doom-emacs.yml

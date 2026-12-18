@@ -1,9 +1,0 @@
----
-
-- name: install mosh
-  homebrew: name=mosh
-  when: ansible_facts['system'] == 'Darwin'
-- name: mosh
-  package: name=mosh state=present
-  become: yes
-  when: ansible_facts['system'] == 'Linux'
