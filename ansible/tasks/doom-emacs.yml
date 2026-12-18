@@ -31,10 +31,11 @@
     line: eval "$(direnv hook bash)"
 
 - name: Check out Doom Emacs
-  ansible.builtin.git:  # noqa: latest[git] - pinned in a later change
+  ansible.builtin.git:
     repo: https://github.com/doomemacs/doomemacs
     dest: ~/.emacs.d
-  register: checkout_result
+    version: "{{ doom_version }}"
+  register: doom_checkout
 
 - name: Put doom on PATH
   ansible.builtin.lineinfile:
@@ -58,8 +59,9 @@
     dest: ~/.doom.d
     state: link
 
-# doom sync runs when doom itself was updated or the config changed since
-# the last successful sync; the stamp is written only after sync succeeds
+# doom sync runs when the doom commit or the config changed since the last
+# successful sync; the stamp is written by a handler after the sync handler,
+# so a failed sync is retried on the next run
 - name: Checksum the Doom config
   ansible.builtin.find:
     paths: "{{ playbook_dir }}/../emacs/doom"
@@ -67,18 +69,11 @@
     get_checksum: true
   register: doom_config
 
-- name: Read the last synced Doom config checksum
+- name: Read the doom sync stamp
   ansible.builtin.slurp:
     src: "{{ doom_sync_stamp }}"
   register: doom_synced
   failed_when: false
-
-- name: Run doom sync
-  ansible.builtin.command: "{{ ansible_facts['env']['HOME'] }}/.emacs.d/bin/doom sync"
-  changed_when: true
-  when: >-
-    checkout_result.before != checkout_result.after
-    or (doom_synced.content | default('') | b64decode | trim) != doom_config_checksum
 
 - name: Create the doom sync stamp dir
   ansible.builtin.file:
@@ -86,11 +81,17 @@
     state: directory
     mode: '0755'
 
-- name: Write the doom sync stamp
-  ansible.builtin.copy:
-    dest: "{{ doom_sync_stamp }}"
-    content: "{{ doom_config_checksum }}\n"
-    mode: '0644'
+- name: Check whether doom needs a sync
+  vars:
+    doom_sync_expected: >-
+      {{ ([doom_checkout.after] + (doom_config.files | sort(attribute='path') | map(attribute='checksum') | list))
+      | join(' ') | hash('sha1') }}
+  ansible.builtin.set_fact:
+    doom_sync_wanted: "{{ doom_sync_expected }}"
+  changed_when: (doom_synced.content | default('') | b64decode | trim) != doom_sync_expected
+  notify:
+    - Run doom sync
+    - Write the doom sync stamp
 
 - name: Remove the old doom checksum files
   ansible.builtin.file:

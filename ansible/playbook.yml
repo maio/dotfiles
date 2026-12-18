@@ -9,6 +9,11 @@
     in_sandbox: "{{ 'SANDBOX_ID' in ansible_facts['env'] }}"
     # Shown after the hostname in the prompt
     host_suffix: "{{ '.sbx' if in_sandbox else '' }}"
+    # Doom Emacs commit to check out; bump it to upgrade doom (doom's own
+    # `doom upgrade` is undone by the next run)
+    doom_version: 49213b43777c7bda1f59741aed40e55a6484d2c7
+    # Records the doom commit and emacs/doom config of the last successful doom sync
+    doom_sync_stamp: "{{ ansible_facts['env']['HOME'] }}/.local/state/dotfiles/doom-sync.sha1"
   tasks:
     - name: Shell
       ansible.builtin.import_tasks: tasks/shell.yml
@@ -31,13 +36,12 @@
     - name: Doom Emacs
       ansible.builtin.import_tasks: tasks/doom-emacs.yml
       tags: [emacs]
-      vars:
-        # Checksum of emacs/doom as of the last successful doom sync
-        doom_sync_stamp: "{{ ansible_facts['env']['HOME'] }}/.local/state/dotfiles/doom-config.sha1"
-        doom_config_checksum: "{{ doom_config.files | sort(attribute='path') | map(attribute='checksum') | join(' ') | hash('sha1') }}"
     - name: Development tools
       ansible.builtin.import_tasks: tasks/dev.yml
       tags: [dev]
     - name: Java
       ansible.builtin.import_tasks: tasks/java.yml
       tags: [dev]
+  handlers:
+    - name: Doom handlers
+      ansible.builtin.import_tasks: handlers/doom-emacs.yml

@@ -1,0 +1,12 @@
+---
+# Notified in this order by "Check whether doom needs a sync"; handlers run in
+# the order listed here, and the stamp is skipped if doom sync fails
+- name: Run doom sync
+  ansible.builtin.command: "{{ ansible_facts['env']['HOME'] }}/.emacs.d/bin/doom sync"
+  changed_when: true
+
+- name: Write the doom sync stamp
+  ansible.builtin.copy:
+    dest: "{{ doom_sync_stamp }}"
+    content: "{{ doom_sync_wanted }}\n"
+    mode: '0644'
